@@ -1,0 +1,610 @@
+<meta charset="utf-8">
+<title>Maquete LEVANTAMENTO TATI E RODRIGO</title>
+<meta name="claude:search" content="Maquete 3D navegável de um levantamento arquitetônico de dois quartos, com paredes, portas, janelas, forro e pontos elétricos. Gire, veja em planta ou elevação, filtre por ambiente e clique numa peça para ver a medida e a foto de onde saiu. Parecido com um visualizador de modelo BIM simples.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&display=swap">
+<style>
+/* Layout: mesa de trabalho — maquete ocupa a tela, prancheta lateral com ficha do elemento, avisos e camadas (no celular, abaixo) */
+:root {
+  --bg: #e9edf0; --painel: #fbfcfd; --tinta: #1b252e; --apagado: #5a6874; --linha: #d0d8de;
+  --acento: #1f5ea8; --acento-suave: #dce8f6; --estimado: #c77800; --erro: #b42318; --ok: #2f7d4f;
+  --vista: #dde3e8; --aresta: #2a3239;
+  --f-ui: "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  --f-dado: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161b; --painel: #171e25; --tinta: #e2e8ed; --apagado: #93a1ad; --linha: #2a343e;
+  --acento: #6ea8ec; --acento-suave: #1e3047; --estimado: #f0a43a; --erro: #f07167; --ok: #6cc08f;
+  --vista: #1c242c; --aresta: #0b0f12; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161b; --painel: #171e25; --tinta: #e2e8ed; --apagado: #93a1ad; --linha: #2a343e;
+  --acento: #6ea8ec; --acento-suave: #1e3047; --estimado: #f0a43a; --erro: #f07167; --ok: #6cc08f;
+  --vista: #1c242c; --aresta: #0b0f12; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--tinta); font: 14px/1.4 var(--f-ui); }
+* { box-sizing: border-box; }
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--linha); background: var(--painel); }
+.titulo { display: flex; flex-direction: column; min-width: 0; margin-right: auto; }
+.titulo h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+.titulo small { color: var(--apagado); font: 11px var(--f-dado); }
+.grupo { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--apagado); margin-right: 4px; }
+button, select { font: 500 13px var(--f-ui); color: var(--tinta); background: transparent; border: 1px solid var(--linha);
+  border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+button:hover { border-color: var(--acento); }
+button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--painel); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+select { background: var(--painel); max-width: 210px; }
+.vista { position: relative; min-height: 0; background: var(--vista); }
+.vista canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.corte { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  background: var(--painel); border: 1px solid var(--linha); border-radius: 4px; font: 12px var(--f-dado); }
+.corte input[type=range] { width: 160px; accent-color: var(--acento); }
+.dica { position: absolute; right: 12px; bottom: 12px; font-size: 12px; color: var(--apagado); background: var(--painel);
+  padding: 4px 8px; border-radius: 4px; border: 1px solid var(--linha); max-width: 60%; }
+.medida { position: absolute; left: 12px; top: 12px; font: 13px var(--f-dado); background: var(--painel); border: 1px solid var(--acento);
+  border-radius: 4px; padding: 6px 10px; }
+aside { min-height: 0; overflow: auto; border-left: 1px solid var(--linha); background: var(--painel);
+  padding-block: 14px; padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 18px; }
+aside h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--apagado); margin: 0 0 8px; font-weight: 600; }
+.ficha .vazio { color: var(--apagado); }
+.ficha h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; text-wrap: balance; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+.chip { font: 11px var(--f-dado); padding: 2px 6px; border-radius: 3px; background: var(--acento-suave); color: var(--tinta); }
+.chip.est { background: var(--estimado); color: var(--painel); font-weight: 500; }
+.chip.err { background: var(--erro); color: var(--painel); }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 13px; }
+dt { color: var(--apagado); }
+dd { margin: 0; font-family: var(--f-dado); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fonte { margin-top: 8px; font-size: 12px; padding: 6px 8px; border-left: 3px solid var(--acento); background: var(--bg); overflow-wrap: anywhere; }
+.fonte.est { border-color: var(--estimado); }
+.numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.numeros div { display: flex; flex-direction: column; }
+.numeros b { font: 500 18px var(--f-dado); font-variant-numeric: tabular-nums; }
+.numeros span { font-size: 11px; color: var(--apagado); }
+ul.avisos { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+ul.avisos li { padding: 4px 8px; border-left: 3px solid var(--linha); background: var(--bg); overflow-wrap: anywhere; }
+ul.avisos li.erro { border-color: var(--erro); }
+ul.avisos li.aviso { border-color: var(--estimado); }
+ul.avisos li[data-id] { cursor: pointer; }
+ul.avisos li[data-id]:hover { background: var(--acento-suave); }
+.zero { color: var(--ok); font-size: 13px; }
+.camadas { display: flex; flex-direction: column; gap: 2px; }
+.camadas label { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; cursor: pointer; }
+.camadas label span.n { margin-left: auto; font: 11px var(--f-dado); color: var(--apagado); }
+.camadas input { accent-color: var(--acento); }
+.acoes-camadas { display: flex; gap: 6px; margin-bottom: 6px; }
+.acoes-camadas button { font-size: 12px; padding: 3px 8px; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--apagado); }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+@media (max-width: 820px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 62vh auto; height: auto; }
+  aside { border-left: 0; border-top: 1px solid var(--linha); overflow: visible; padding-left: max(16px, env(safe-area-inset-left, 0px)); }
+  .corte input[type=range] { width: 110px; }
+  .dica { display: none; }
+}
+</style>
+
+<div class="app">
+  <header>
+    <div class="titulo"><h1 id="t-proj">Maquete</h1><small id="t-meta"></small></div>
+    <div class="grupo" role="group" aria-label="Vista">
+      <span class="rotulo">Vista</span>
+      <button id="v-3d" data-vista="3d" aria-pressed="true">3D</button>
+      <button id="v-planta" data-vista="planta">Planta</button>
+      <button id="v-frente" data-vista="frente">Frente</button>
+      <button id="v-fundos" data-vista="fundos">Fundos</button>
+      <button id="v-esq" data-vista="esquerda">Esquerda</button>
+      <button id="v-dir" data-vista="direita">Direita</button>
+    </div>
+    <div class="grupo" id="g-pavs" role="group" aria-label="Pavimentos"><span class="rotulo">Pav.</span></div>
+    <div class="grupo">
+      <select id="f-amb" aria-label="Ambiente"><option value="">Todos os ambientes</option></select>
+    </div>
+    <div class="grupo" role="group" aria-label="Ferramentas">
+      <button id="b-xray" aria-pressed="false">Raio-X</button>
+      <button id="b-est" aria-pressed="false">Estimados</button>
+      <button id="b-nomes" aria-pressed="true">Nomes</button>
+      <button id="b-medir" aria-pressed="false">Medir</button>
+    </div>
+  </header>
+  <div class="vista" id="vista">
+    <div class="corte"><label><input type="checkbox" id="c-on"> Corte</label><input type="range" id="c-z" min="0" max="1000" step="1" value="150" aria-label="Altura do corte"><span id="c-val">—</span></div>
+    <div class="medida" id="medida" hidden></div>
+    <div class="dica" id="dica">Arraste para girar · botão direito ou dois dedos para mover · roda para zoom · clique para ver a fonte</div>
+  </div>
+  <aside>
+    <section class="ficha" id="ficha"><h2>Elemento</h2><p class="vazio">Clique em qualquer peça da maquete para ver o código, as medidas e a foto de onde saiu.</p></section>
+    <section><h2>Resumo</h2><div class="numeros" id="numeros"></div><ul class="avisos" id="avisos"></ul></section>
+    <section><h2>Pontos</h2><div class="legenda" id="legenda"></div></section>
+    <section><h2>Camadas (tags)</h2>
+      <div class="acoes-camadas"><button id="cam-todas">Todas</button><button id="cam-nenhuma">Nenhuma</button><button id="cam-sem-teto">Sem forros e lajes</button></div>
+      <div class="camadas" id="camadas"></div></section>
+  </aside>
+</div>
+
+<script type="application/json" id="cena">{"projeto":"LEVANTAMENTO TATI E RODRIGO","versao":"v1","gerado":"16/12/2026 14:27","pasta":"C:\\Users\\laure\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\4d66df37-45ee-4671-ae91-63165cb3e801\\67cd509e-b29b-4bda-a6c3-78490e3da498\\scratch-2026-12-16-50ed59\\Tati_e_Rodrigo","niveis":{"ZLPB":-17,"ZLP":-5,"ZT":0,"ZF":249,"ZL1B":280,"ZL1T":292},"pavs":[{"id":"T","nome":"TATI E RODRIGO - TÉRREO","piso":0.0}],"mats":{"ALUMÍNIO BRONZE":{"c":[58,50,44],"a":1},"CONCRETO":{"c":[165,163,158],"a":1},"GESSO BRANCO":{"c":[244,244,242],"a":1},"PINTURA BRANCA EXTERNA":{"c":[235,234,228],"a":1},"PINTURA CINZA CLARO":{"c":[205,203,198],"a":1},"PORTA BRANCA":{"c":[246,246,244],"a":1},"VINÍLICO AMADEIRADO":{"c":[150,112,78],"a":1},"__PADRAO":{"c":[232,232,228],"a":1},"__FALTA":{"c":[230,0,160],"a":1},"__VIDRO":{"c":[170,205,225],"a":0.35},"__VAZIO":{"c":[60,60,60],"a":0.45},"__PT_chuv":{"c":[196,72,160],"a":1},"__PT_int":{"c":[238,186,40],"a":1},"__PT_dreno":{"c":[70,160,150],"a":1},"__PT_tom":{"c":[226,92,38],"a":1},"__PT_ralo":{"c":[104,108,116],"a":1},"__PT_reg":{"c":[26,58,160],"a":1},"__PT_cx":{"c":[150,154,158],"a":1},"__PT_lum":{"c":[255,214,102],"a":1},"__PT_qdc":{"c":[80,86,92],"a":1},"__PT_esg":{"c":[128,86,52],"a":1},"__PT_ar":{"c":[40,168,204],"a":1},"__PT_agua":{"c":[36,110,226],"a":1},"__PT_bacia":{"c":[248,248,248],"a":1}},"tex":{},"els":[{"id":"PAR Q101","nome":"PAR Q101 - QUARTO 01 - PAREDE DA JANELA","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): 267 (M0001); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":297.0,"base_cm":-5.0,"topo_cm":280.0,"vaos":"J01","uniao":"PAR Q1"},"g":[{"t":"box","b":[-15.0,338.0,-5.0,0.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[0.0,338.0,-5.0,41.6,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[41.6,338.0,-5.0,42.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[42.0,338.0,-5.0,51.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[51.0,338.0,-5.0,51.85,353.0,99.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[51.0,338.0,231.0,51.85,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[51.85,338.0,-5.0,203.0,353.0,99.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[51.85,338.0,231.0,203.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[203.0,338.0,-5.0,214.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[214.0,338.0,-5.0,256.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[256.0,338.0,-5.0,267.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,338.0,-5.0,282.0,353.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[-15.0,338.0,-5.0,282.0,338.0,-5.0],[-15.0,353.0,-5.0,282.0,353.0,-5.0],[51.0,338.0,99.0,203.0,338.0,99.0],[51.0,353.0,99.0,203.0,353.0,99.0],[51.0,338.0,231.0,203.0,338.0,231.0],[51.0,353.0,231.0,203.0,353.0,231.0],[-15.0,338.0,280.0,282.0,338.0,280.0],[-15.0,353.0,280.0,282.0,353.0,280.0],[-15.0,338.0,-5.0,-15.0,338.0,280.0],[-15.0,353.0,-5.0,-15.0,353.0,280.0],[51.0,338.0,99.0,51.0,338.0,231.0],[51.0,353.0,99.0,51.0,353.0,231.0],[203.0,338.0,99.0,203.0,338.0,231.0],[203.0,353.0,99.0,203.0,353.0,231.0],[282.0,338.0,-5.0,282.0,338.0,280.0],[282.0,353.0,-5.0,282.0,353.0,280.0],[51.0,338.0,99.0,51.0,353.0,99.0],[-15.0,338.0,280.0,-15.0,353.0,280.0],[282.0,338.0,280.0,282.0,353.0,280.0],[203.0,338.0,231.0,203.0,353.0,231.0],[203.0,338.0,99.0,203.0,353.0,99.0],[-15.0,338.0,-5.0,-15.0,353.0,-5.0],[51.0,338.0,231.0,51.0,353.0,231.0],[282.0,338.0,-5.0,282.0,353.0,-5.0]]},{"id":"PAR Q102","nome":"PAR Q102 - QUARTO 01 - PAREDE DIREITA","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): 338 (M0002); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":353.0,"base_cm":-5.0,"topo_cm":280.0,"uniao":"PAR Q1"},"g":[{"t":"box","b":[267.0,-15.0,-5.0,282.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,0.0,-5.0,282.0,0.26,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,0.26,-5.0,282.0,16.26,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,16.26,-5.0,282.0,53.12,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,53.12,-5.0,282.0,67.25,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,67.25,-5.0,282.0,87.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,87.0,-5.0,282.0,97.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,97.0,-5.0,282.0,183.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,183.5,-5.0,282.0,233.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,233.5,-5.0,282.0,239.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,239.0,-5.0,282.0,273.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,273.0,-5.0,282.0,323.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[267.0,323.0,-5.0,282.0,338.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[267.0,-15.0,-5.0,267.0,338.0,-5.0],[282.0,-15.0,-5.0,282.0,338.0,-5.0],[267.0,-15.0,280.0,267.0,338.0,280.0],[282.0,-15.0,280.0,282.0,338.0,280.0],[267.0,-15.0,-5.0,267.0,-15.0,280.0],[282.0,-15.0,-5.0,282.0,-15.0,280.0],[267.0,338.0,-5.0,267.0,338.0,280.0],[282.0,338.0,-5.0,282.0,338.0,280.0],[267.0,338.0,280.0,282.0,338.0,280.0],[267.0,338.0,-5.0,282.0,338.0,-5.0],[267.0,-15.0,280.0,282.0,-15.0,280.0],[267.0,-15.0,-5.0,282.0,-15.0,-5.0]]},{"id":"PAR Q103","nome":"PAR Q103 - QUARTO 01 - RESSALTO 11 x 55,5","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): 99 (M0016) + 55,5 (M0017), profundidade 11 (M0018, F0014)","est":false,"info":{"espessura_cm":11.0,"comprimento_cm":55.5,"base_cm":-5.0,"topo_cm":280.0,"ponta_livre":"{\"de\": \"face lateral do ressalto, aparente no quarto (F0014)\", \"ate\": \"face lateral do ressalto, aparente no quarto\"}","uniao":"PAR Q1"},"g":[{"t":"box","b":[256.0,183.5,-5.0,267.0,233.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[256.0,233.5,-5.0,267.0,239.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[256.0,183.5,-5.0,256.0,239.0,-5.0],[267.0,183.5,-5.0,267.0,239.0,-5.0],[256.0,183.5,280.0,256.0,239.0,280.0],[267.0,183.5,280.0,267.0,239.0,280.0],[256.0,183.5,-5.0,256.0,183.5,280.0],[267.0,183.5,-5.0,267.0,183.5,280.0],[256.0,239.0,-5.0,256.0,239.0,280.0],[267.0,239.0,-5.0,267.0,239.0,280.0],[256.0,183.5,280.0,267.0,183.5,280.0],[256.0,183.5,-5.0,267.0,183.5,-5.0],[256.0,239.0,280.0,267.0,239.0,280.0],[256.0,239.0,-5.0,267.0,239.0,-5.0]]},{"id":"PAR Q104","nome":"PAR Q104 - QUARTO 01 - PAREDE DO FUNDO (225)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): 225 (M0015); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":225.0,"base_cm":-5.0,"topo_cm":280.0,"uniao":"PAR Q1"},"g":[{"t":"box","b":[42.0,-15.0,-5.0,51.85,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[51.85,-15.0,-5.0,214.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[214.0,-15.0,-5.0,256.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[256.0,-15.0,-5.0,267.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[42.0,-15.0,-5.0,267.0,-15.0,-5.0],[42.0,0.0,-5.0,267.0,0.0,-5.0],[42.0,-15.0,280.0,267.0,-15.0,280.0],[42.0,0.0,280.0,267.0,0.0,280.0],[42.0,-15.0,-5.0,42.0,-15.0,280.0],[42.0,0.0,-5.0,42.0,0.0,280.0],[267.0,-15.0,-5.0,267.0,-15.0,280.0],[267.0,0.0,-5.0,267.0,0.0,280.0],[267.0,-15.0,280.0,267.0,0.0,280.0],[42.0,-15.0,280.0,42.0,0.0,280.0],[267.0,-15.0,-5.0,267.0,0.0,-5.0],[42.0,-15.0,-5.0,42.0,0.0,-5.0]]},{"id":"PAR Q105","nome":"PAR Q105 - QUARTO 01 - CHANFRO 60","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): 60 (M0011), ângulo 43° (fecha 241/60/98/225; croqui \"aparentemente 45°\"); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":60.0,"base_cm":-5.0,"topo_cm":280.0,"giro":"46.9991° em torno de [-40.92, 53.12]"},"g":[{"r":1,"t":"prism","p":[[-40.92,53.12],[-31.94,62.75],[-42.91,72.98],[-51.89,63.35]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[-31.94,62.75],[-13.01,83.05],[-23.98,93.28],[-42.91,72.98]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[-13.01,83.05],[0.0,97.0],[-10.97,107.23],[-23.98,93.28]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}],"ln":[[-40.92,53.12,-5.0,0.0,97.0,-5.0],[-51.89,63.35,-5.0,-10.97,107.23,-5.0],[-40.92,53.12,280.0,0.0,97.0,280.0],[-51.89,63.35,280.0,-10.97,107.23,280.0],[-40.92,53.12,-5.0,-40.92,53.12,280.0],[-51.89,63.35,-5.0,-51.89,63.35,280.0],[0.0,97.0,-5.0,0.0,97.0,280.0],[-10.97,107.23,-5.0,-10.97,107.23,280.0],[-40.92,53.12,-5.0,-51.89,63.35,-5.0],[-40.92,53.12,280.0,-51.89,63.35,280.0],[0.0,97.0,280.0,-10.97,107.23,280.0],[0.0,97.0,-5.0,-10.97,107.23,-5.0]]},{"id":"PAR Q106","nome":"PAR Q106 - QUARTO 01 - PAREDE DA PORTA","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): 98 entre paredes (M0012; geometria 98.5); espessura 21 (M0014, resposta 1)","est":false,"info":{"espessura_cm":21.0,"comprimento_cm":98.48,"base_cm":-5.0,"topo_cm":280.0,"vaos":"P01","giro":"-32.6443° em torno de [-40.92, 53.12]"},"g":[{"r":1,"t":"prism","p":[[-52.25,35.44],[-50.14,34.09],[-38.81,51.77],[-40.92,53.12]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[-50.14,34.09],[-41.16,28.33],[-29.83,46.02],[-38.81,51.77]],"h":[],"z":[210.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[-41.16,28.33],[-17.79,13.36],[-6.46,31.05],[-29.83,46.02]],"h":[],"z":[210.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[-17.79,13.36],[17.24,-9.08],[28.56,8.61],[-6.46,31.05]],"h":[],"z":[210.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[17.24,-9.08],[17.57,-9.29],[28.9,8.39],[28.56,8.61]],"h":[],"z":[210.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[17.57,-9.29],[25.87,-14.6],[37.2,3.08],[28.9,8.39]],"h":[],"z":[210.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[25.87,-14.6],[29.01,-16.62],[40.34,1.07],[37.2,3.08]],"h":[],"z":[210.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[29.01,-16.62],[30.68,-17.69],[42.0,-0.0],[40.34,1.07]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}],"ln":[[-52.25,35.44,-5.0,-50.14,34.09,-5.0],[-40.92,53.12,-5.0,-38.81,51.77,-5.0],[29.01,-16.62,-5.0,30.68,-17.69,-5.0],[40.34,1.07,-5.0,42.0,-0.0,-5.0],[-50.14,34.09,210.0,29.01,-16.62,210.0],[-38.81,51.77,210.0,40.34,1.07,210.0],[-52.25,35.44,280.0,30.68,-17.69,280.0],[-40.92,53.12,280.0,42.0,-0.0,280.0],[-52.25,35.44,-5.0,-52.25,35.44,280.0],[-40.92,53.12,-5.0,-40.92,53.12,280.0],[-50.14,34.09,-5.0,-50.14,34.09,210.0],[-38.81,51.77,-5.0,-38.81,51.77,210.0],[29.01,-16.62,-5.0,29.01,-16.62,210.0],[40.34,1.07,-5.0,40.34,1.07,210.0],[30.68,-17.69,-5.0,30.68,-17.69,280.0],[42.0,-0.0,-5.0,42.0,-0.0,280.0],[29.01,-16.62,-5.0,40.34,1.07,-5.0],[29.01,-16.62,210.0,40.34,1.07,210.0],[-50.14,34.09,-5.0,-38.81,51.77,-5.0],[-50.14,34.09,210.0,-38.81,51.77,210.0],[30.68,-17.69,280.0,42.0,-0.0,280.0],[-52.25,35.44,-5.0,-40.92,53.12,-5.0],[-52.25,35.44,280.0,-40.92,53.12,280.0],[30.68,-17.69,-5.0,42.0,-0.0,-5.0]]},{"id":"PAR Q107","nome":"PAR Q107 - QUARTO 01 - PAREDE ESQUERDA","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho): ref:M0010 241 do canto até o começo do chanfro (y 97); parede começa na junta do chanfro; espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":230.77,"base_cm":-5.0,"topo_cm":280.0,"uniao":"PAR Q1"},"g":[{"t":"box","b":[-15.0,107.23,-5.0,0.0,183.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[-15.0,183.5,-5.0,0.0,233.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[-15.0,233.5,-5.0,0.0,239.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[-15.0,239.0,-5.0,0.0,273.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[-15.0,273.0,-5.0,0.0,323.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[-15.0,323.0,-5.0,0.0,338.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[-15.0,107.23,-5.0,-15.0,338.0,-5.0],[0.0,107.23,-5.0,0.0,338.0,-5.0],[-15.0,107.23,280.0,-15.0,338.0,280.0],[0.0,107.23,280.0,0.0,338.0,280.0],[-15.0,107.23,-5.0,-15.0,107.23,280.0],[0.0,107.23,-5.0,0.0,107.23,280.0],[-15.0,338.0,-5.0,-15.0,338.0,280.0],[0.0,338.0,-5.0,0.0,338.0,280.0],[-15.0,107.23,280.0,0.0,107.23,280.0],[-15.0,338.0,280.0,0.0,338.0,280.0],[-15.0,338.0,-5.0,0.0,338.0,-5.0],[-15.0,107.23,-5.0,0.0,107.23,-5.0]]},{"id":"PAR Q201","nome":"PAR Q201 - QUARTO 02 - PAREDE DE CIMA (225)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"A0001 p2 (croqui vermelho): 225 (M0054); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":240.5,"base_cm":-5.0,"topo_cm":280.0,"uniao":"PAR Q2"},"g":[{"t":"box","b":[489.5,273.0,-5.0,700.0,288.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[700.0,273.0,-5.0,715.0,288.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,273.0,-5.0,730.0,288.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[489.5,273.0,-5.0,730.0,273.0,-5.0],[489.5,288.0,-5.0,730.0,288.0,-5.0],[489.5,273.0,280.0,730.0,273.0,280.0],[489.5,288.0,280.0,730.0,288.0,280.0],[489.5,273.0,-5.0,489.5,273.0,280.0],[489.5,288.0,-5.0,489.5,288.0,280.0],[730.0,273.0,-5.0,730.0,273.0,280.0],[730.0,288.0,-5.0,730.0,288.0,280.0],[489.5,273.0,-5.0,489.5,288.0,-5.0],[730.0,273.0,-5.0,730.0,288.0,-5.0],[730.0,273.0,280.0,730.0,288.0,280.0],[489.5,273.0,280.0,489.5,288.0,280.0]]},{"id":"PAR Q202","nome":"PAR Q202 - QUARTO 02 - PAREDE DA JANELA","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"A0001 p2 (croqui vermelho): 273 (M0056); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":288.0,"base_cm":-5.0,"topo_cm":280.0,"vaos":"J02","uniao":"PAR Q2"},"g":[{"t":"box","b":[715.0,-15.0,-5.0,730.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,0.0,-5.0,730.0,0.26,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,0.26,-5.0,730.0,16.26,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,16.26,-5.0,730.0,53.12,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,53.12,-5.0,730.0,67.25,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,67.25,-5.0,730.0,87.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,87.0,-5.0,730.0,93.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,93.0,-5.0,730.0,97.0,100.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,93.0,232.0,730.0,97.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,97.0,-5.0,730.0,183.5,100.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,97.0,232.0,730.0,183.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,183.5,-5.0,730.0,233.5,100.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,183.5,232.0,730.0,233.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,233.5,-5.0,730.0,239.0,100.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,233.5,232.0,730.0,239.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,239.0,-5.0,730.0,245.0,100.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,239.0,232.0,730.0,245.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[715.0,245.0,-5.0,730.0,273.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[715.0,-15.0,-5.0,715.0,273.0,-5.0],[730.0,-15.0,-5.0,730.0,273.0,-5.0],[715.0,93.0,100.0,715.0,245.0,100.0],[730.0,93.0,100.0,730.0,245.0,100.0],[715.0,93.0,232.0,715.0,245.0,232.0],[730.0,93.0,232.0,730.0,245.0,232.0],[715.0,-15.0,280.0,715.0,273.0,280.0],[730.0,-15.0,280.0,730.0,273.0,280.0],[715.0,-15.0,-5.0,715.0,-15.0,280.0],[730.0,-15.0,-5.0,730.0,-15.0,280.0],[715.0,93.0,100.0,715.0,93.0,232.0],[730.0,93.0,100.0,730.0,93.0,232.0],[715.0,245.0,100.0,715.0,245.0,232.0],[730.0,245.0,100.0,730.0,245.0,232.0],[715.0,273.0,-5.0,715.0,273.0,280.0],[730.0,273.0,-5.0,730.0,273.0,280.0],[715.0,273.0,-5.0,730.0,273.0,-5.0],[715.0,-15.0,280.0,730.0,-15.0,280.0],[715.0,245.0,232.0,730.0,245.0,232.0],[715.0,93.0,100.0,730.0,93.0,100.0],[715.0,245.0,100.0,730.0,245.0,100.0],[715.0,273.0,280.0,730.0,273.0,280.0],[715.0,93.0,232.0,730.0,93.0,232.0],[715.0,-15.0,-5.0,730.0,-15.0,-5.0]]},{"id":"PAR Q203","nome":"PAR Q203 - QUARTO 02 - PAREDE DO FUNDO (265)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"A0001 p2 (croqui vermelho): 265 (M0055); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":280.0,"base_cm":-5.0,"topo_cm":280.0,"uniao":"PAR Q2"},"g":[{"t":"box","b":[435.0,-15.0,-5.0,450.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[450.0,-15.0,-5.0,489.5,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[489.5,-15.0,-5.0,700.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[700.0,-15.0,-5.0,715.0,0.0,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[435.0,-15.0,-5.0,715.0,-15.0,-5.0],[435.0,0.0,-5.0,715.0,0.0,-5.0],[435.0,-15.0,280.0,715.0,-15.0,280.0],[435.0,0.0,280.0,715.0,0.0,280.0],[435.0,-15.0,-5.0,435.0,-15.0,280.0],[435.0,0.0,-5.0,435.0,0.0,280.0],[715.0,-15.0,-5.0,715.0,-15.0,280.0],[715.0,0.0,-5.0,715.0,0.0,280.0],[435.0,-15.0,-5.0,435.0,0.0,-5.0],[715.0,-15.0,-5.0,715.0,0.0,-5.0],[435.0,-15.0,280.0,435.0,0.0,280.0],[715.0,-15.0,280.0,715.0,0.0,280.0]]},{"id":"PAR Q204","nome":"PAR Q204 - QUARTO 02 - PAREDE DA PORTA","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"A0001 p2 (croqui vermelho): 134 + 95 + 4,5; espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":233.5,"base_cm":-5.0,"topo_cm":280.0,"vaos":"P02","uniao":"PAR Q2"},"g":[{"t":"box","b":[435.0,0.0,-5.0,450.0,16.26,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,16.26,-5.0,450.0,53.12,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,53.12,-5.0,450.0,67.25,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,67.25,-5.0,450.0,87.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,87.0,-5.0,450.0,97.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,97.0,-5.0,450.0,134.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,134.0,210.0,450.0,183.5,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,183.5,210.0,450.0,229.0,280.0],"m":"PINTURA CINZA CLARO","r":1},{"t":"box","b":[435.0,229.0,-5.0,450.0,233.5,280.0],"m":"PINTURA CINZA CLARO","r":1}],"ln":[[435.0,0.0,-5.0,435.0,134.0,-5.0],[450.0,0.0,-5.0,450.0,134.0,-5.0],[435.0,229.0,-5.0,435.0,233.5,-5.0],[450.0,229.0,-5.0,450.0,233.5,-5.0],[435.0,134.0,210.0,435.0,229.0,210.0],[450.0,134.0,210.0,450.0,229.0,210.0],[435.0,0.0,280.0,435.0,233.5,280.0],[450.0,0.0,280.0,450.0,233.5,280.0],[435.0,0.0,-5.0,435.0,0.0,280.0],[450.0,0.0,-5.0,450.0,0.0,280.0],[435.0,134.0,-5.0,435.0,134.0,210.0],[450.0,134.0,-5.0,450.0,134.0,210.0],[435.0,229.0,-5.0,435.0,229.0,210.0],[450.0,229.0,-5.0,450.0,229.0,210.0],[435.0,233.5,-5.0,435.0,233.5,280.0],[450.0,233.5,-5.0,450.0,233.5,280.0],[435.0,0.0,280.0,450.0,0.0,280.0],[435.0,233.5,280.0,450.0,233.5,280.0],[435.0,134.0,-5.0,450.0,134.0,-5.0],[435.0,134.0,210.0,450.0,134.0,210.0],[435.0,0.0,-5.0,450.0,0.0,-5.0],[435.0,229.0,-5.0,450.0,229.0,-5.0],[435.0,229.0,210.0,450.0,229.0,210.0],[435.0,233.5,-5.0,450.0,233.5,-5.0]]},{"id":"PAR Q205","nome":"PAR Q205 - QUARTO 02 - CHANFRO 56","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"A0001 p2 (croqui vermelho): 56 a 45° (M0058); espessura 15 ESTIMADO","est":true,"info":{"espessura_cm":15.0,"comprimento_cm":55.86,"base_cm":-5.0,"topo_cm":280.0,"giro":"45° em torno de [450.0, 233.5]"},"g":[{"r":1,"t":"prism","p":[[450.0,233.5],[477.93,261.43],[467.32,272.04],[439.39,244.11]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"},{"r":1,"t":"prism","p":[[477.93,261.43],[489.5,273.0],[478.89,283.61],[467.32,272.04]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}],"ln":[[450.0,233.5,-5.0,489.5,273.0,-5.0],[439.39,244.11,-5.0,478.89,283.61,-5.0],[450.0,233.5,280.0,489.5,273.0,280.0],[439.39,244.11,280.0,478.89,283.61,280.0],[450.0,233.5,-5.0,450.0,233.5,280.0],[439.39,244.11,-5.0,439.39,244.11,280.0],[489.5,273.0,-5.0,489.5,273.0,280.0],[478.89,283.61,-5.0,478.89,283.61,280.0],[489.5,273.0,-5.0,478.89,283.61,-5.0],[450.0,233.5,280.0,439.39,244.11,280.0],[489.5,273.0,280.0,478.89,283.61,280.0],[450.0,233.5,-5.0,439.39,244.11,-5.0]]},{"id":"ENCH Q101A","nome":"ENCH Q101A - ENCHIMENTO DA JUNTA (PAREDE INCLINADA)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"junta parede esquerda × chanfro (geometria)","est":false,"info":{"area_m2":0.01,"espessura_cm":285.0,"base_cm":-5.0,"topo_cm":280.0,"material":"PINTURA CINZA CLARO"},"g":[{"t":"prism","p":[[0.0,107.23],[0.0,97.0],[-10.97,107.23]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}]},{"id":"ENCH Q101B","nome":"ENCH Q101B - ENCHIMENTO DA JUNTA (PAREDE INCLINADA)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"junta parede esquerda × chanfro (geometria)","est":false,"info":{"area_m2":0.0,"espessura_cm":285.0,"base_cm":-5.0,"topo_cm":280.0,"material":"PINTURA CINZA CLARO"},"g":[{"t":"prism","p":[[-15.0,107.23],[-10.97,107.23],[-15.0,102.91]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}]},{"id":"ENCH Q102","nome":"ENCH Q102 - ENCHIMENTO DA JUNTA (PAREDE INCLINADA)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"junta chanfro × parede da porta (geometria)","est":false,"info":{"area_m2":0.02,"espessura_cm":285.0,"base_cm":-5.0,"topo_cm":280.0,"material":"PINTURA CINZA CLARO"},"g":[{"t":"prism","p":[[-40.92,53.12],[-52.25,35.44],[-51.89,63.35]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}]},{"id":"ENCH Q103","nome":"ENCH Q103 - ENCHIMENTO DA JUNTA (PAREDE INCLINADA)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 01","fonte":"junta parede da porta × parede do fundo (geometria)","est":false,"info":{"area_m2":0.01,"espessura_cm":285.0,"base_cm":-5.0,"topo_cm":280.0,"material":"PINTURA CINZA CLARO"},"g":[{"t":"prism","p":[[42.0,0.0],[42.0,-15.0],[32.39,-15.0]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}]},{"id":"PISO Q101","nome":"PISO Q101 - QUARTO 01","cat":"pisos","tag":"00. PISO","pav":"T","amb":"QUARTO 01","fonte":"A0001 p1 (croqui vermelho); vinílico/laminado amadeirado (fotos)","est":false,"info":{"area_m2":9.05,"espessura_cm":5.0,"base_cm":-5.0,"topo_cm":0.0,"material":"VINÍLICO AMADEIRADO"},"g":[{"t":"prism","p":[[0.0,338.0],[267.0,338.0],[267.0,239.0],[256.0,239.0],[256.0,183.5],[267.0,183.5],[267.0,0.0],[42.0,0.0],[-40.92,53.12],[0.0,97.0]],"h":[],"z":[-5.0,0.0],"m":"VINÍLICO AMADEIRADO"}]},{"id":"SOL P01","nome":"SOL P01 - SOLEIRA P01","cat":"pisos","tag":"00. PISO","pav":"T","amb":"SOLEIRA P01","fonte":"vão da P01 (gerado)","est":false,"info":{"area_m2":0.2,"espessura_cm":5.0,"base_cm":-5.0,"topo_cm":0.0,"material":"VINÍLICO AMADEIRADO"},"g":[{"t":"prism","p":[[-50.14,34.09],[-38.81,51.77],[40.34,1.07],[29.01,-16.62]],"h":[],"z":[-5.0,0.0],"m":"VINÍLICO AMADEIRADO"}]},{"id":"FORRO Q101","nome":"FORRO Q101 - FORRO DE GESSO QUARTO 01","cat":"forros","tag":"00. FORRO","pav":"T","amb":"QUARTO 01","fonte":"P.D 249 (M0003); gesso 2 ESTIMADO; cortineiro e recuo do ar recortados","est":true,"info":{"area_m2":8.79,"espessura_cm":2.0,"base_cm":249.0,"topo_cm":251.0,"material":"GESSO BRANCO"},"g":[{"t":"prism","p":[[-40.92,53.12],[0.0,97.0],[0.0,338.0],[42.0,338.0],[42.0,323.0],[214.0,323.0],[214.0,338.0],[267.0,338.0],[267.0,239.0],[256.0,239.0],[256.0,183.5],[267.0,183.5],[267.0,0.0],[42.0,0.0]],"h":[],"z":[249.0,251.0],"m":"GESSO BRANCO"}]},{"id":"FORRO Q102","nome":"FORRO Q102 - CORTINEIRO QUARTO 01 (FUNDO)","cat":"forros","tag":"00. FORRO","pav":"T","amb":"QUARTO 01","fonte":"resposta 2A: cortineiro 172 (M0030), 53 até a parede direita (ref:M0033), profundidade 15 (ref:M0032), sobe 12 (ref:M0031) (F0017)","est":false,"info":{"area_m2":0.26,"espessura_cm":2.0,"base_cm":261.0,"topo_cm":263.0,"material":"GESSO BRANCO"},"g":[{"t":"prism","p":[[214.0,323.0],[42.0,323.0],[42.0,338.0],[214.0,338.0]],"h":[],"z":[261.0,263.0],"m":"GESSO BRANCO"}]},{"id":"FORRO Q103","nome":"FORRO Q103 - RECUO DO AR QUARTO 01 (FUNDO)","cat":"forros","tag":"00. FORRO","pav":"T","amb":"QUARTO 01","fonte":"F0001: 98 x 19 (M0026/M0027); topo = base 226 + ar 28 + 22 (ref:M0025/ref:M0028) = 276 (resposta 3A)","est":false,"info":{"area_m2":0.18,"espessura_cm":2.0,"base_cm":276.0,"topo_cm":278.0,"material":"GESSO BRANCO"},"g":[{"t":"prism","p":[[51.85,16.26],[41.6,0.26],[-40.92,53.12],[-27.75,67.25]],"h":[],"z":[276.0,278.0],"m":"GESSO BRANCO"}]},{"id":"ENCH Q201","nome":"ENCH Q201 - ENCHIMENTO DA JUNTA (PAREDE INCLINADA)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"junta parede da porta × chanfro (geometria)","est":false,"info":{"area_m2":0.01,"espessura_cm":285.0,"base_cm":-5.0,"topo_cm":280.0,"material":"PINTURA CINZA CLARO"},"g":[{"t":"prism","p":[[450.0,233.5],[435.0,233.5],[435.0,239.71],[439.39,244.11]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}]},{"id":"ENCH Q202","nome":"ENCH Q202 - ENCHIMENTO DA JUNTA (PAREDE INCLINADA)","cat":"paredes","tag":"00. PAREDES","pav":"T","amb":"QUARTO 02","fonte":"junta chanfro × parede de cima (geometria)","est":false,"info":{"area_m2":0.01,"espessura_cm":285.0,"base_cm":-5.0,"topo_cm":280.0,"material":"PINTURA CINZA CLARO"},"g":[{"t":"prism","p":[[489.5,273.0],[478.89,283.61],[483.29,288.0],[489.5,288.0]],"h":[],"z":[-5.0,280.0],"m":"PINTURA CINZA CLARO"}]},{"id":"PISO Q201","nome":"PISO Q201 - QUARTO 02","cat":"pisos","tag":"00. PISO","pav":"T","amb":"QUARTO 02","fonte":"A0001 p2 (croqui vermelho); vinílico/laminado amadeirado (fotos)","est":false,"info":{"area_m2":7.16,"espessura_cm":5.0,"base_cm":-5.0,"topo_cm":0.0,"material":"VINÍLICO AMADEIRADO"},"g":[{"t":"prism","p":[[450.0,0.0],[450.0,233.5],[489.5,273.0],[715.0,273.0],[715.0,0.0]],"h":[],"z":[-5.0,0.0],"m":"VINÍLICO AMADEIRADO"}]},{"id":"SOL P02","nome":"SOL P02 - SOLEIRA P02","cat":"pisos","tag":"00. PISO","pav":"T","amb":"SOLEIRA P02","fonte":"vão da P02 (gerado)","est":false,"info":{"area_m2":0.14,"espessura_cm":5.0,"base_cm":-5.0,"topo_cm":0.0,"material":"VINÍLICO AMADEIRADO"},"g":[{"t":"prism","p":[[435.0,134.0],[450.0,134.0],[450.0,229.0],[435.0,229.0]],"h":[],"z":[-5.0,0.0],"m":"VINÍLICO AMADEIRADO"}]},{"id":"FORRO Q201","nome":"FORRO Q201 - FORRO DE GESSO QUARTO 02","cat":"forros","tag":"00. FORRO","pav":"T","amb":"QUARTO 02","fonte":"P.D 249 (M0057); gesso 2 ESTIMADO","est":true,"info":{"area_m2":6.88,"espessura_cm":2.0,"base_cm":249.0,"topo_cm":251.0,"material":"GESSO BRANCO"},"g":[{"t":"prism","p":[[715.0,0.0],[450.0,0.0],[450.0,233.5],[489.5,273.0],[700.0,273.0],[700.0,87.0],[715.0,87.0]],"h":[],"z":[249.0,251.0],"m":"GESSO BRANCO"}]},{"id":"FORRO Q202","nome":"FORRO Q202 - CORTINEIRO QUARTO 02 (FUNDO)","cat":"forros","tag":"00. FORRO","pav":"T","amb":"QUARTO 02","fonte":"F0008: sobe 12 (ref:M0067) acima do forro; do canto de cima até 87 do canto de baixo (ref:M0068); profundidade 15 ESTIMADO (igual ao Q01)","est":true,"info":{"area_m2":0.28,"espessura_cm":2.0,"base_cm":261.0,"topo_cm":263.0,"material":"GESSO BRANCO"},"g":[{"t":"prism","p":[[715.0,87.0],[700.0,87.0],[700.0,273.0],[715.0,273.0]],"h":[],"z":[261.0,263.0],"m":"GESSO BRANCO"}]},{"id":"LAJE Q1","nome":"LAJE Q1 - LAJE ESTRUTURAL QUARTO 01","cat":"lajes","tag":"00. LAJE","pav":"T","amb":"","fonte":"contorno das paredes; espessura ESTIMADO","est":true,"info":{"area_m2":11.1,"espessura_cm":12.0,"base_cm":-17.0,"topo_cm":-5.0,"material":"CONCRETO"},"g":[{"t":"prism","p":[[-52.25,35.44],[-52.25,35.44],[-51.89,63.35],[-51.89,63.35],[-51.89,63.35],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,353.0],[-15.0,353.0],[-15.0,353.0],[282.0,353.0],[282.0,353.0],[282.0,353.0],[282.0,-15.0],[282.0,-15.0],[282.0,-15.0],[32.4,-15.0],[32.4,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[30.67,-17.68],[30.67,-17.68],[30.67,-17.68],[-52.25,35.44]],"h":[],"z":[-17.0,-5.0],"m":"CONCRETO"}]},{"id":"LAJE Q1S","nome":"LAJE Q1S - LAJE DE CIMA QUARTO 01","cat":"lajes","tag":"00. LAJE","pav":"T","amb":"","fonte":"fundo 280 e espessura 12 ESTIMADO","est":true,"info":{"area_m2":11.1,"espessura_cm":12.0,"base_cm":280.0,"topo_cm":292.0,"material":"CONCRETO"},"g":[{"t":"prism","p":[[-52.25,35.44],[-52.25,35.44],[-51.89,63.35],[-51.89,63.35],[-51.89,63.35],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,102.91],[-15.0,353.0],[-15.0,353.0],[-15.0,353.0],[282.0,353.0],[282.0,353.0],[282.0,353.0],[282.0,-15.0],[282.0,-15.0],[282.0,-15.0],[32.4,-15.0],[32.4,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[32.39,-15.0],[30.67,-17.68],[30.67,-17.68],[30.67,-17.68],[-52.25,35.44]],"h":[],"z":[280.0,292.0],"m":"CONCRETO"}]},{"id":"LAJE Q2","nome":"LAJE Q2 - LAJE ESTRUTURAL QUARTO 02","cat":"lajes","tag":"00. LAJE","pav":"T","amb":"","fonte":"contorno das paredes; espessura ESTIMADO","est":true,"info":{"area_m2":8.82,"espessura_cm":12.0,"base_cm":-17.0,"topo_cm":-5.0,"material":"CONCRETO"},"g":[{"t":"prism","p":[[435.0,-15.0],[435.0,-15.0],[435.0,239.71],[435.0,239.71],[435.0,239.71],[439.39,244.11],[478.89,283.61],[483.29,288.0],[483.29,288.0],[483.29,288.0],[730.0,288.0],[730.0,288.0],[730.0,288.0],[730.0,-15.0],[730.0,-15.0],[730.0,-15.0],[435.0,-15.0]],"h":[],"z":[-17.0,-5.0],"m":"CONCRETO"}]},{"id":"LAJE Q2S","nome":"LAJE Q2S - LAJE DE CIMA QUARTO 02","cat":"lajes","tag":"00. LAJE","pav":"T","amb":"","fonte":"fundo 280 e espessura 12 ESTIMADO","est":true,"info":{"area_m2":8.82,"espessura_cm":12.0,"base_cm":280.0,"topo_cm":292.0,"material":"CONCRETO"},"g":[{"t":"prism","p":[[435.0,-15.0],[435.0,-15.0],[435.0,239.71],[435.0,239.71],[435.0,239.71],[439.39,244.11],[478.89,283.61],[483.29,288.0],[483.29,288.0],[483.29,288.0],[730.0,288.0],[730.0,288.0],[730.0,288.0],[730.0,-15.0],[730.0,-15.0],[730.0,-15.0],[435.0,-15.0]],"h":[],"z":[280.0,292.0],"m":"CONCRETO"}]},{"id":"J01","nome":"J01 - JANELA QUARTO 01 152x132","cat":"janelas","tag":"00. JANELAS","pav":"T","amb":"QUARTO 01","fonte":"M0004 51 | M0006 152 (F0017) | M0007 64; altura 132 M0008, peitoril 99 M0009 (F0017)","est":false,"info":{"tipo":"janela","parede":"PAR Q101","largura_cm":152.0,"altura_cm":132.0,"peitoril_cm":99.0,"modelo":"correr 2 folhas, alumínio escuro, com persiana (F0008/F0017)","paineis":2},"g":[{"t":"box","b":[51.0,343.0,99.0,56.0,348.0,231.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[56.0,343.0,99.0,124.5,348.0,104.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[56.0,343.0,226.0,124.5,348.0,231.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[124.5,343.0,99.0,129.5,348.0,231.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[129.5,343.0,99.0,198.0,348.0,104.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[129.5,343.0,226.0,198.0,348.0,231.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[198.0,343.0,99.0,203.0,348.0,231.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[56.0,345.2,104.0,124.5,345.8,226.0],"m":"__VIDRO"},{"t":"box","b":[129.5,345.2,104.0,198.0,345.8,226.0],"m":"__VIDRO"}],"ln":[[51.0,343.0,99.0,203.0,343.0,99.0],[51.0,348.0,99.0,203.0,348.0,99.0],[56.0,343.0,104.0,124.5,343.0,104.0],[56.0,348.0,104.0,124.5,348.0,104.0],[129.5,343.0,104.0,198.0,343.0,104.0],[129.5,348.0,104.0,198.0,348.0,104.0],[56.0,343.0,226.0,124.5,343.0,226.0],[56.0,348.0,226.0,124.5,348.0,226.0],[129.5,343.0,226.0,198.0,343.0,226.0],[129.5,348.0,226.0,198.0,348.0,226.0],[51.0,343.0,231.0,203.0,343.0,231.0],[51.0,348.0,231.0,203.0,348.0,231.0],[51.0,343.0,99.0,51.0,343.0,231.0],[51.0,348.0,99.0,51.0,348.0,231.0],[56.0,343.0,104.0,56.0,343.0,226.0],[56.0,348.0,104.0,56.0,348.0,226.0],[124.5,343.0,104.0,124.5,343.0,226.0],[124.5,348.0,104.0,124.5,348.0,226.0],[129.5,343.0,104.0,129.5,343.0,226.0],[129.5,348.0,104.0,129.5,348.0,226.0],[198.0,343.0,104.0,198.0,343.0,226.0],[198.0,348.0,104.0,198.0,348.0,226.0],[203.0,343.0,99.0,203.0,343.0,231.0],[203.0,348.0,99.0,203.0,348.0,231.0],[51.0,343.0,99.0,51.0,348.0,99.0],[129.5,343.0,104.0,129.5,348.0,104.0],[124.5,343.0,104.0,124.5,348.0,104.0],[198.0,343.0,104.0,198.0,348.0,104.0],[56.0,343.0,226.0,56.0,348.0,226.0],[198.0,343.0,226.0,198.0,348.0,226.0],[203.0,343.0,231.0,203.0,348.0,231.0],[203.0,343.0,99.0,203.0,348.0,99.0],[124.5,343.0,226.0,124.5,348.0,226.0],[51.0,343.0,231.0,51.0,348.0,231.0],[129.5,343.0,226.0,129.5,348.0,226.0],[56.0,343.0,104.0,56.0,348.0,104.0]]},{"id":"P01","nome":"P01 - PORTA QUARTO 01 94x210","cat":"portas","tag":"00. PORTAS","pav":"T","amb":"QUARTO 01","fonte":"M0013: 2,5 + vão 94 + 2 (A0001 p1); vista 7 (ref:M0021, F0001); dobradiça do lado da parede de 225 (resposta 1B, F0001); altura 210 ESTIMADO","est":true,"info":{"tipo":"porta_giro","parede":"PAR Q106","largura_cm":94.0,"altura_cm":210.0,"peitoril_cm":0.0,"soleira":"sim","abre":"+","dobradica":"ate","material":"PORTA BRANCA","folha":"aberta 90° para o lado +, dobradiça em 'ate'","giro":"-32.6443° em torno de [-40.92, 53.12]"},"g":[{"r":1,"t":"prism","p":[[-50.14,34.09],[-47.62,32.47],[-36.29,50.15],[-38.81,51.77]],"h":[],"z":[0.0,210.0],"m":"PORTA BRANCA"},{"r":1,"t":"prism","p":[[-47.62,32.47],[26.48,-15.0],[37.81,2.68],[-36.29,50.15]],"h":[],"z":[207.0,210.0],"m":"PORTA BRANCA"},{"r":1,"t":"prism","p":[[26.48,-15.0],[29.01,-16.62],[40.34,1.07],[37.81,2.68]],"h":[],"z":[0.0,210.0],"m":"PORTA BRANCA"},{"t":"prism","p":[[34.86,4.57],[37.81,2.68],[85.28,76.78],[82.33,78.67]],"h":[],"z":[0.0,206.5],"m":"PORTA BRANCA"}],"ln":[[-50.14,34.09,0.0,-47.62,32.47,0.0],[-38.81,51.77,0.0,-36.29,50.15,0.0],[26.48,-15.0,0.0,29.01,-16.62,0.0],[37.81,2.68,0.0,40.34,1.07,0.0],[-47.62,32.47,207.0,26.48,-15.0,207.0],[-36.29,50.15,207.0,37.81,2.68,207.0],[-50.14,34.09,210.0,29.01,-16.62,210.0],[-38.81,51.77,210.0,40.34,1.07,210.0],[-50.14,34.09,0.0,-50.14,34.09,210.0],[-38.81,51.77,0.0,-38.81,51.77,210.0],[-47.62,32.47,0.0,-47.62,32.47,207.0],[-36.29,50.15,0.0,-36.29,50.15,207.0],[26.48,-15.0,0.0,26.48,-15.0,207.0],[37.81,2.68,0.0,37.81,2.68,207.0],[29.01,-16.62,0.0,29.01,-16.62,210.0],[40.34,1.07,0.0,40.34,1.07,210.0],[29.01,-16.62,210.0,40.34,1.07,210.0],[-50.14,34.09,210.0,-38.81,51.77,210.0],[26.48,-15.0,0.0,37.81,2.68,0.0],[-47.62,32.47,207.0,-36.29,50.15,207.0],[29.01,-16.62,0.0,40.34,1.07,0.0],[-50.14,34.09,0.0,-38.81,51.77,0.0],[-47.62,32.47,0.0,-36.29,50.15,0.0],[26.48,-15.0,207.0,37.81,2.68,207.0]],"arco":[-36.29,50.15,0.5,-30.92,57.64,0.5,-24.8,64.53,0.5,-17.99,70.72,0.5,-10.58,76.18,0.5,-2.63,80.84,0.5,5.77,84.64,0.5,14.5,87.54,0.5,23.51,89.51,0.5,32.65,90.53,0.5,41.87,90.59,0.5,51.04,89.68,0.5,60.06,87.82,0.5,68.83,85.04,0.5,77.27,81.34,0.5,85.28,76.78,0.5]},{"id":"J02","nome":"J02 - JANELA QUARTO 02 152x132","cat":"janelas","tag":"00. JANELAS","pav":"T","amb":"QUARTO 02","fonte":"M0062 28 | M0063 152 | M0064 93 (F0008); altura 132 M0065, peitoril 100 M0066","est":false,"info":{"tipo":"janela","parede":"PAR Q202","largura_cm":152.0,"altura_cm":132.0,"peitoril_cm":100.0,"modelo":"correr 2 folhas, alumínio escuro, com persiana (F0008/F0017)","paineis":2},"g":[{"t":"box","b":[720.0,93.0,100.0,725.0,98.0,232.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[720.0,98.0,100.0,725.0,166.5,105.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[720.0,98.0,227.0,725.0,166.5,232.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[720.0,166.5,100.0,725.0,171.5,232.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[720.0,171.5,100.0,725.0,240.0,105.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[720.0,171.5,227.0,725.0,240.0,232.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[720.0,240.0,100.0,725.0,245.0,232.0],"m":"ALUMÍNIO BRONZE","r":1},{"t":"box","b":[722.2,98.0,105.0,722.8,166.5,227.0],"m":"__VIDRO"},{"t":"box","b":[722.2,171.5,105.0,722.8,240.0,227.0],"m":"__VIDRO"}],"ln":[[720.0,93.0,100.0,720.0,245.0,100.0],[725.0,93.0,100.0,725.0,245.0,100.0],[720.0,98.0,105.0,720.0,166.5,105.0],[725.0,98.0,105.0,725.0,166.5,105.0],[720.0,171.5,105.0,720.0,240.0,105.0],[725.0,171.5,105.0,725.0,240.0,105.0],[720.0,98.0,227.0,720.0,166.5,227.0],[725.0,98.0,227.0,725.0,166.5,227.0],[720.0,171.5,227.0,720.0,240.0,227.0],[725.0,171.5,227.0,725.0,240.0,227.0],[720.0,93.0,232.0,720.0,245.0,232.0],[725.0,93.0,232.0,725.0,245.0,232.0],[720.0,93.0,100.0,720.0,93.0,232.0],[725.0,93.0,100.0,725.0,93.0,232.0],[720.0,98.0,105.0,720.0,98.0,227.0],[725.0,98.0,105.0,725.0,98.0,227.0],[720.0,166.5,105.0,720.0,166.5,227.0],[725.0,166.5,105.0,725.0,166.5,227.0],[720.0,171.5,105.0,720.0,171.5,227.0],[725.0,171.5,105.0,725.0,171.5,227.0],[720.0,240.0,105.0,720.0,240.0,227.0],[725.0,240.0,105.0,725.0,240.0,227.0],[720.0,245.0,100.0,720.0,245.0,232.0],[725.0,245.0,100.0,725.0,245.0,232.0],[720.0,98.0,227.0,725.0,98.0,227.0],[720.0,245.0,232.0,725.0,245.0,232.0],[720.0,171.5,105.0,725.0,171.5,105.0],[720.0,93.0,100.0,725.0,93.0,100.0],[720.0,166.5,105.0,725.0,166.5,105.0],[720.0,93.0,232.0,725.0,93.0,232.0],[720.0,245.0,100.0,725.0,245.0,100.0],[720.0,171.5,227.0,725.0,171.5,227.0],[720.0,166.5,227.0,725.0,166.5,227.0],[720.0,240.0,227.0,725.0,240.0,227.0],[720.0,98.0,105.0,725.0,98.0,105.0],[720.0,240.0,105.0,725.0,240.0,105.0]]},{"id":"P02","nome":"P02 - PORTA QUARTO 02 95x210","cat":"portas","tag":"00. PORTAS","pav":"T","amb":"QUARTO 02","fonte":"M0061 134 | M0060 95 | M0059 4,5 (A0001 p2: arco com dobradiça do lado do chanfro); vista 7 (ref:M0086, F0013); altura 210 ESTIMADO","est":true,"info":{"tipo":"porta_giro","parede":"PAR Q204","largura_cm":95.0,"altura_cm":210.0,"peitoril_cm":0.0,"soleira":"sim","abre":"+","dobradica":"ate","material":"PORTA BRANCA","folha":"aberta 90° para o lado +, dobradiça em 'ate'"},"g":[{"t":"box","b":[435.0,134.0,0.0,450.0,137.0,210.0],"m":"PORTA BRANCA","r":1},{"t":"box","b":[435.0,137.0,207.0,450.0,226.0,210.0],"m":"PORTA BRANCA","r":1},{"t":"box","b":[435.0,226.0,0.0,450.0,229.0,210.0],"m":"PORTA BRANCA","r":1},{"t":"box","b":[450.0,222.5,0.0,539.0,226.0,206.5],"m":"PORTA BRANCA"}],"ln":[[435.0,134.0,0.0,435.0,137.0,0.0],[450.0,134.0,0.0,450.0,137.0,0.0],[435.0,226.0,0.0,435.0,229.0,0.0],[450.0,226.0,0.0,450.0,229.0,0.0],[435.0,137.0,207.0,435.0,226.0,207.0],[450.0,137.0,207.0,450.0,226.0,207.0],[435.0,134.0,210.0,435.0,229.0,210.0],[450.0,134.0,210.0,450.0,229.0,210.0],[435.0,134.0,0.0,435.0,134.0,210.0],[450.0,134.0,0.0,450.0,134.0,210.0],[435.0,137.0,0.0,435.0,137.0,207.0],[450.0,137.0,0.0,450.0,137.0,207.0],[435.0,226.0,0.0,435.0,226.0,207.0],[450.0,226.0,0.0,450.0,226.0,207.0],[435.0,229.0,0.0,435.0,229.0,210.0],[450.0,229.0,0.0,450.0,229.0,210.0],[435.0,134.0,0.0,450.0,134.0,0.0],[435.0,229.0,0.0,450.0,229.0,0.0],[435.0,226.0,0.0,450.0,226.0,0.0],[435.0,137.0,0.0,450.0,137.0,0.0],[435.0,134.0,210.0,450.0,134.0,210.0],[435.0,137.0,207.0,450.0,137.0,207.0],[435.0,229.0,210.0,450.0,229.0,210.0],[435.0,226.0,207.0,450.0,226.0,207.0]],"arco":[450.0,137.0,0.5,459.3,137.49,0.5,468.5,138.94,0.5,477.5,141.36,0.5,486.2,144.69,0.5,494.5,148.92,0.5,502.31,154.0,0.5,509.55,159.86,0.5,516.14,166.45,0.5,522.0,173.69,0.5,527.08,181.5,0.5,531.31,189.8,0.5,534.64,198.5,0.5,537.06,207.5,0.5,538.51,216.7,0.5,539.0,226.0,0.5]},{"id":"PT01","nome":"PT01 QUARTO 01 - TOMADA BAIXA SOB A JANELA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 01","fonte":"F0016: 118 até o canto direito (M0038), h28 (M0039)","est":false,"info":{"uso":"TOMADA BAIXA SOB A JANELA","tipo":"tom","face":"ny","h_cm":28.0,"x_cm":145.0,"y_cm":338.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[141.25,336.8,22.0,148.75,338.0,34.0],"m":"__PT_tom"}]},{"id":"PT02","nome":"PT02 QUARTO 01 - CAIXA ALTA À DIREITA DA JANELA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO CAIXA","pav":"T","amb":"QUARTO 01","fonte":"F0017: 50 até o canto direito (M0035), h212 (M0034)","est":false,"info":{"uso":"CAIXA ALTA À DIREITA DA JANELA","tipo":"cx","face":"ny","h_cm":212.0,"x_cm":213.0,"y_cm":338.0,"suporte":"2x4 - Cega","modulos":"Módulo Cego|Cega","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[209.25,336.8,206.0,216.75,338.0,218.0],"m":"__PT_cx"}]},{"id":"PT03","nome":"PT03 QUARTO 01 - INTERRUPTOR À DIREITA DA JANELA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO INTERRUPTOR","pav":"T","amb":"QUARTO 01","fonte":"F0017: 50 até o canto direito (M0037), h104 (M0036)","est":false,"info":{"uso":"INTERRUPTOR À DIREITA DA JANELA","tipo":"int","face":"ny","h_cm":104.0,"x_cm":213.0,"y_cm":338.0,"suporte":"2x4 - 1 Posto","modulos":"Interruptor Simples","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[209.25,336.8,98.0,216.75,338.0,110.0],"m":"__PT_int"}]},{"id":"PT04","nome":"PT04 QUARTO 01 - TOMADA DUPLA JUNTO AO CHANFRO","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 01","fonte":"F0003 (parede 8, resposta 4): 17 do canto do chanfro (ref:M0046, canto em y 97), h28 (M0048)","est":false,"info":{"uso":"TOMADA DUPLA JUNTO AO CHANFRO","tipo":"tom","face":"px","h_cm":28.0,"x_cm":0.0,"y_cm":118.0,"suporte":"2x4 - 2 Postos","modulos":"Tomada 10A, Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[0.0,114.25,22.0,1.2,121.75,34.0],"m":"__PT_tom"}]},{"id":"PT05","nome":"PT05 QUARTO 01 - TOMADA JUNTO AO CHANFRO (2ª)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 01","fonte":"F0003 (parede 8): 42 do canto do chanfro (ref:M0047, canto em y 97), h28 (M0048)","est":false,"info":{"uso":"TOMADA JUNTO AO CHANFRO (2ª)","tipo":"tom","face":"px","h_cm":28.0,"x_cm":0.0,"y_cm":143.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[0.0,139.25,22.0,1.2,146.75,34.0],"m":"__PT_tom"}]},{"id":"PT06","nome":"PT06 QUARTO 01 - INTERRUPTOR JUNTO AO RESSALTO","cat":"pontos_eletricos","tag":"-TECNICO-PONTO INTERRUPTOR","pav":"T","amb":"QUARTO 01","fonte":"F0014 (parede 4): 14 do ressalto (M0042), h104 (M0043)","est":false,"info":{"uso":"INTERRUPTOR JUNTO AO RESSALTO","tipo":"int","face":"nx","h_cm":104.0,"x_cm":267.0,"y_cm":165.5,"suporte":"2x4 - 1 Posto","modulos":"Interruptor Simples","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[265.8,161.75,98.0,267.0,169.25,110.0],"m":"__PT_int"}]},{"id":"PT07","nome":"PT07 QUARTO 01 - TOMADA JUNTO AO RESSALTO","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 01","fonte":"F0014 (parede 4): 14 do ressalto (M0044), h28 (M0045)","est":false,"info":{"uso":"TOMADA JUNTO AO RESSALTO","tipo":"tom","face":"nx","h_cm":28.0,"x_cm":267.0,"y_cm":165.5,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[265.8,161.75,22.0,267.0,169.25,34.0],"m":"__PT_tom"}]},{"id":"PT08","nome":"PT08 QUARTO 01 - TOMADA NO FUNDO (F0002)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 01","fonte":"F0002 (parede 5, resposta 4): 76 até o canto dos sapatos (M0049), h29 (M0050)","est":false,"info":{"uso":"TOMADA NO FUNDO (F0002)","tipo":"tom","face":"py","h_cm":29.0,"x_cm":187.0,"y_cm":0.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[183.25,0.0,23.0,190.75,1.2,35.0],"m":"__PT_tom"}]},{"id":"PT09","nome":"PT09 QUARTO 01 - PONTO NO FUNDO (F0015, 101)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 01","fonte":"F0015 (parede 5): 101 do canto (M0051), h28 (M0053)","est":false,"info":{"uso":"PONTO NO FUNDO (F0015, 101)","tipo":"tom","face":"py","h_cm":28.0,"x_cm":162.0,"y_cm":0.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[158.25,0.0,22.0,165.75,1.2,34.0],"m":"__PT_tom"}]},{"id":"PT10","nome":"PT10 QUARTO 01 - PONTO NO FUNDO (F0015, 120 - TV/ANTENA)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO CAIXA","pav":"T","amb":"QUARTO 01","fonte":"F0015 (parede 5): 120 do canto (M0052), h28; placa larga com conector","est":false,"info":{"uso":"PONTO NO FUNDO (F0015, 120 - TV/ANTENA)","tipo":"cx","face":"py","h_cm":28.0,"x_cm":141.0,"y_cm":0.0,"suporte":"4x4 - Cega","modulos":"Módulo Cego|Cega","tampa_cm":"12 x 12"},"g":[{"t":"box","b":[135.0,0.0,22.0,147.0,1.2,34.0],"m":"__PT_cx"}]},{"id":"PT11","nome":"PT11 QUARTO 01 - INTERRUPTOR DA PORTA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO INTERRUPTOR","pav":"T","amb":"QUARTO 01","fonte":"F0004: 15 da vista (ref:M0040), h104 (M0041); vista 7 (ref:M0021) ESTIMADO sobre a quina","est":true,"info":{"uso":"INTERRUPTOR DA PORTA","tipo":"int","face":"ny","h_cm":104.0,"x_cm":-17.42,"y_cm":53.12,"suporte":"2x4 - 1 Posto","modulos":"Interruptor Simples","tampa_cm":"7.5 x 12","giro":"46.9991° em torno de [-40.92, 53.12]"},"g":[{"t":"prism","p":[[-26.57,66.75],[-21.46,72.23],[-22.34,73.05],[-27.45,67.56]],"h":[],"z":[98.0,110.0],"m":"__PT_int"}]},{"id":"PT12","nome":"PT12 QUARTO 01 - AR-CONDICIONADO SPLIT LG 75x28","cat":"pontos_eletricos","tag":"-TECNICO-PONTO AR-COND","pav":"T","amb":"QUARTO 01","fonte":"F0001: 75 x 28 (M0022/M0023), 12 da quina do chanfro (ref:M0024), base h226 (M0025)","est":false,"info":{"uso":"AR-CONDICIONADO SPLIT LG 75x28","tipo":"ar","face":"py","h_cm":226.0,"x_cm":8.58,"y_cm":53.12,"suporte":"2x4 - 1 Posto","modulos":"Saída de Fio|Saida de Fio|Furo","tampa_cm":"7.5 x 12","giro":"-32.6443° em torno de [-40.92, 53.12]"},"g":[{"t":"prism","p":[[-2.4,28.44],[3.92,24.4],[4.57,25.41],[-1.75,29.45]],"h":[],"z":[220.0,232.0],"m":"__PT_ar"}]},{"id":"PT13","nome":"PT13 QUARTO 02 - CAIXA ALTA À DIREITA DA JANELA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO CAIXA","pav":"T","amb":"QUARTO 02","fonte":"F0008: 87 até o canto (M0068), h212 (resposta 5A); centro no 87 ESTIMADO (para não entrar na janela)","est":true,"info":{"uso":"CAIXA ALTA À DIREITA DA JANELA","tipo":"cx","face":"nx","h_cm":212.0,"x_cm":715.0,"y_cm":87.0,"suporte":"2x4 - Cega","modulos":"Módulo Cego|Cega","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[713.8,83.25,206.0,715.0,90.75,218.0],"m":"__PT_cx"}]},{"id":"PT14","nome":"PT14 QUARTO 02 - INTERRUPTOR À DIREITA DA JANELA (1)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO INTERRUPTOR","pav":"T","amb":"QUARTO 02","fonte":"F0012: 80 até o canto (M0069), h104 (M0071)","est":false,"info":{"uso":"INTERRUPTOR À DIREITA DA JANELA (1)","tipo":"int","face":"nx","h_cm":104.0,"x_cm":715.0,"y_cm":84.0,"suporte":"2x4 - 1 Posto","modulos":"Interruptor Simples","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[713.8,80.25,98.0,715.0,87.75,110.0],"m":"__PT_int"}]},{"id":"PT15","nome":"PT15 QUARTO 02 - INTERRUPTOR À DIREITA DA JANELA (2)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO INTERRUPTOR","pav":"T","amb":"QUARTO 02","fonte":"F0012: 59 até o canto (M0070), h104 (M0071)","est":false,"info":{"uso":"INTERRUPTOR À DIREITA DA JANELA (2)","tipo":"int","face":"nx","h_cm":104.0,"x_cm":715.0,"y_cm":63.0,"suporte":"2x4 - 1 Posto","modulos":"Interruptor Simples","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[713.8,59.25,98.0,715.0,66.75,110.0],"m":"__PT_int"}]},{"id":"PT16","nome":"PT16 QUARTO 02 - TOMADA NO CANTO DA JANELA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0012: 33 até o canto (M0072), h28 (M0073)","est":false,"info":{"uso":"TOMADA NO CANTO DA JANELA","tipo":"tom","face":"nx","h_cm":28.0,"x_cm":715.0,"y_cm":37.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[713.8,33.25,22.0,715.0,40.75,34.0],"m":"__PT_tom"}]},{"id":"PT17","nome":"PT17 QUARTO 02 - TOMADA SOB A JANELA (122)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0006: 122 até o canto (M0074), h27 (M0076)","est":false,"info":{"uso":"TOMADA SOB A JANELA (122)","tipo":"tom","face":"nx","h_cm":27.0,"x_cm":715.0,"y_cm":126.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[713.8,122.25,21.0,715.0,129.75,33.0],"m":"__PT_tom"}]},{"id":"PT18","nome":"PT18 QUARTO 02 - TOMADA SOB A JANELA (143)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0009: 143 até o canto (M0075), h27 (M0076)","est":false,"info":{"uso":"TOMADA SOB A JANELA (143)","tipo":"tom","face":"nx","h_cm":27.0,"x_cm":715.0,"y_cm":147.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[713.8,143.25,21.0,715.0,150.75,33.0],"m":"__PT_tom"}]},{"id":"PT19","nome":"PT19 QUARTO 02 - TOMADA NO CANTO DOS LIVROS","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0007: 47 até o canto (M0077), h28 (M0078); parede do fundo pela foto F0013 (mesmo canto)","est":false,"info":{"uso":"TOMADA NO CANTO DOS LIVROS","tipo":"tom","face":"py","h_cm":28.0,"x_cm":501.0,"y_cm":0.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[497.25,0.0,22.0,504.75,1.2,34.0],"m":"__PT_tom"}]},{"id":"PT20","nome":"PT20 QUARTO 02 - INTERRUPTOR DA PORTA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO INTERRUPTOR","pav":"T","amb":"QUARTO 02","fonte":"F0013: 10 da vista (M0082), vista 7 (ref:M0086), h104 (M0083)","est":false,"info":{"uso":"INTERRUPTOR DA PORTA","tipo":"int","face":"px","h_cm":104.0,"x_cm":450.0,"y_cm":113.0,"suporte":"2x4 - 1 Posto","modulos":"Interruptor Simples","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[450.0,109.25,98.0,451.2,116.75,110.0],"m":"__PT_int"}]},{"id":"PT21","nome":"PT21 QUARTO 02 - TOMADA JUNTO À PORTA","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0013: 10 da vista (M0084), h28 (M0085)","est":false,"info":{"uso":"TOMADA JUNTO À PORTA","tipo":"tom","face":"px","h_cm":28.0,"x_cm":450.0,"y_cm":113.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[450.0,109.25,22.0,451.2,116.75,34.0],"m":"__PT_tom"}]},{"id":"PT22","nome":"PT22 QUARTO 02 - TOMADA ATRÁS DA PORTA (20)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0010: 20 do canto do chanfro (M0079), h28 (M0081)","est":false,"info":{"uso":"TOMADA ATRÁS DA PORTA (20)","tipo":"tom","face":"ny","h_cm":28.0,"x_cm":513.5,"y_cm":273.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[509.75,271.8,22.0,517.25,273.0,34.0],"m":"__PT_tom"}]},{"id":"PT23","nome":"PT23 QUARTO 02 - TOMADA ATRÁS DA PORTA (39)","cat":"pontos_eletricos","tag":"-TECNICO-PONTO TOMADA","pav":"T","amb":"QUARTO 02","fonte":"F0010: 39 do canto do chanfro (M0080), h28 (M0081)","est":false,"info":{"uso":"TOMADA ATRÁS DA PORTA (39)","tipo":"tom","face":"ny","h_cm":28.0,"x_cm":532.5,"y_cm":273.0,"suporte":"2x4 - 1 Posto","modulos":"Tomada 10A","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[528.75,271.8,22.0,536.25,273.0,34.0],"m":"__PT_tom"}]},{"id":"PT24","nome":"PT24 QUARTO 02 - AR-CONDICIONADO SPLIT LG 75x28","cat":"pontos_eletricos","tag":"-TECNICO-PONTO AR-COND","pav":"T","amb":"QUARTO 02","fonte":"F0005: mesmo modelo do Q01 (75 x 28); 12 da quina do chanfro (M0087), base h223 (M0088)","est":false,"info":{"uso":"AR-CONDICIONADO SPLIT LG 75x28","tipo":"ar","face":"px","h_cm":223.0,"x_cm":450.0,"y_cm":184.0,"suporte":"2x4 - 1 Posto","modulos":"Saída de Fio|Saida de Fio|Furo","tampa_cm":"7.5 x 12"},"g":[{"t":"box","b":[450.0,180.25,217.0,451.2,187.75,229.0],"m":"__PT_ar"}]}],"avisos":[["aviso","pav. T: paredes fora de projeto.json > unioes (vão aparecer com risco na emenda): PAR Q105, PAR Q106, PAR Q205"],["info","21 elemento(s) com medida ESTIMADA (botão \"Estimados\" pinta de âmbar)"]],"resumo":{"contagem":{"paredes":18,"pisos":4,"forros":5,"lajes":4,"janelas":2,"portas":2,"pontos_eletricos":24},"estimados":21,"sem_fonte":0,"area_pisos_m2":16.21}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+'use strict';
+const S = JSON.parse(document.getElementById('cena').textContent);
+const $ = (id) => document.getElementById(id);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+document.title = 'Maquete ' + S.projeto;
+$('t-proj').textContent = S.projeto;
+$('t-meta').textContent = [S.versao, 'gerado ' + S.gerado, 'medidas em cm'].filter(Boolean).join(' · ');
+
+// ---------------------------------------------------------------- três.js
+let pedido = false, camera = null;
+function desenhar() { if (pedido || !camera) return; pedido = true; requestAnimationFrame(() => { pedido = false; renderer.render(cena, camera); }); }
+const vista = $('vista');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+vista.prepend(renderer.domElement);
+const cena = new THREE.Scene();
+const mundo = new THREE.Group();          // dados: X largura, Y profundidade, Z altura  ->  three: Y para cima
+mundo.rotation.x = -Math.PI / 2;
+cena.add(mundo);
+cena.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 0.75));
+const sol = new THREE.DirectionalLight(0xffffff, 0.55); sol.position.set(-0.6, 1, 0.8); cena.add(sol);
+const sol2 = new THREE.DirectionalLight(0xffffff, 0.2); sol2.position.set(0.7, 0.4, -0.9); cena.add(sol2);
+
+const linear = (c) => new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear();
+const texturas = {};
+const cacheMat = {};
+function material(nome, duplo) {
+  const k = nome + (duplo ? '|2' : '');
+  if (cacheMat[k]) return cacheMat[k];
+  const s = S.mats[nome] || S.mats.__PADRAO;
+  const p = { color: linear(s.c), side: duplo ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+  if (s.a < 1) { p.transparent = true; p.opacity = s.a; p.depthWrite = false; }
+  if (s.tex && S.tex[s.tex]) {
+    if (!texturas[s.tex]) {
+      const t = new THREE.TextureLoader().load(S.tex[s.tex], () => desenhar());
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+      texturas[s.tex] = t;
+    }
+    p.map = texturas[s.tex]; p.color = new THREE.Color(1, 1, 1);
+  }
+  const m = new THREE.MeshLambertMaterial(p);
+  m.userData.tam = s.tam;
+  return (cacheMat[k] = m);
+}
+const mSel = new THREE.MeshLambertMaterial({ color: 0x1f5ea8, emissive: 0x0c2b52, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+const mEst = new THREE.MeshLambertMaterial({ color: 0xf0a43a, emissive: 0x4a2a00, side: THREE.DoubleSide });
+const mAlerta = new THREE.MeshLambertMaterial({ color: 0xe0352b, emissive: 0x4a0000, side: THREE.DoubleSide });
+const mXray = new THREE.MeshLambertMaterial({ color: 0xc9d3db, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+const mAresta = new THREE.LineBasicMaterial({ color: 0x2a3239 });
+const mArco = new THREE.LineBasicMaterial({ color: 0x1f5ea8 });
+
+// UV em centímetros do mundo (textura no tamanho real do acabamentos.json > tam)
+function uvMundo(geo, tam) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    let u, v;
+    if (nz >= nx && nz >= ny) { u = x; v = y; } else if (nx >= ny) { u = y; v = z; } else { u = x; v = z; }
+    uv[2 * i] = u / tam[0]; uv[2 * i + 1] = v / tam[1];
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function forma(g) {
+  let geo;
+  switch (g.t) {
+    case 'box': {
+      const b = g.b;
+      geo = new THREE.BoxGeometry(Math.max(b[3] - b[0], 0.05), Math.max(b[4] - b[1], 0.05), Math.max(b[5] - b[2], 0.05));
+      geo.translate((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2);
+      break;
+    }
+    case 'prism': {
+      const sh = new THREE.Shape(g.p.map((q) => new THREE.Vector2(q[0], q[1])));
+      (g.h || []).forEach((h) => sh.holes.push(new THREE.Path(h.map((q) => new THREE.Vector2(q[0], q[1])))));
+      geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(g.z[1] - g.z[0], 0.05), bevelEnabled: false });
+      geo.translate(0, 0, g.z[0]);
+      break;
+    }
+    case 'ext': {
+      const pts = g.ax === 'x' ? g.p.map((q) => new THREE.Vector2(q[0], q[1])) : g.p.map((q) => new THREE.Vector2(q[1], q[0]));
+      geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: g.r[1] - g.r[0], bevelEnabled: false });
+      const m = new THREE.Matrix4();
+      if (g.ax === 'x') m.set(0, 0, 1, g.r[0], 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+      else m.set(0, 1, 0, 0, 0, 0, 1, g.r[0], 1, 0, 0, 0, 0, 0, 0, 1);
+      geo.applyMatrix4(m);
+      break;
+    }
+    case 'cyl': {
+      geo = new THREE.CylinderGeometry(g.r, g.r, g.L, 24);
+      if (g.ax === 'z') { geo.rotateX(Math.PI / 2); geo.translate(g.c[0], g.c[1], g.c[2] + g.L / 2); }
+      else if (g.ax === 'x') { geo.rotateZ(-Math.PI / 2); geo.translate(g.c[0] + g.L / 2, g.c[1], g.c[2]); }
+      else geo.translate(g.c[0], g.c[1] + g.L / 2, g.c[2]);
+      break;
+    }
+    case 'cone': {
+      geo = new THREE.ConeGeometry(g.r, g.L, 16);
+      if (g.inv) geo.rotateX(Math.PI);
+      geo.rotateX(Math.PI / 2); geo.translate(g.c[0], g.c[1], g.c[2] + g.L / 2);
+      break;
+    }
+    case 'tubo': {
+      const a = new THREE.Vector3(...g.a), b = new THREE.Vector3(...g.b), d = b.clone().sub(a);
+      geo = new THREE.CylinderGeometry(g.r, g.r, d.length(), 16);
+      geo.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())));
+      geo.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      break;
+    }
+    case 'tri': {
+      geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(g.v), 3));
+      geo.computeVertexNormals();
+      break;
+    }
+  }
+  return geo;
+}
+
+// ---------------------------------------------------------------- monta a cena
+const objetos = [];       // {obj, el, tag, mesh}
+const porId = {};
+const tagsN = {};
+const caixaEl = new Map();
+S.els.forEach((el) => {
+  el.objs = [];
+  const bb = new THREE.Box3();
+  el.g.forEach((g) => {
+    const geo = forma(g); if (!geo) return;
+    const duplo = g.t === 'tri';
+    let mat;
+    if (Array.isArray(g.m)) mat = g.m.map((n) => material(n, duplo));
+    else mat = material(g.m, duplo);
+    const tam = (Array.isArray(mat) ? mat : [mat]).map((m) => m.userData.tam).find(Boolean);
+    if (tam) uvMundo(geo, tam);
+    geo.computeBoundingBox(); bb.union(geo.boundingBox);
+    const mesh = new THREE.Mesh(geo, mat);
+    const tag = g.tag || el.tag;
+    mesh.userData = { el, tag, mat0: mat, peca: g.n, mnome: Array.isArray(g.m) ? [...new Set(g.m)].join(' / ') : g.m };
+    mundo.add(mesh);
+    el.objs.push(mesh); objetos.push(mesh);
+    tagsN[tag] = (tagsN[tag] || 0) + 1;
+    if (!g.r && g.t !== 'tri') {
+      const ar = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), mAresta);
+      ar.userData = { el, tag, linha: true }; mundo.add(ar); el.objs.push(ar);
+    }
+  });
+  if (el.ln && el.ln.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(el.ln.flat()), 3));
+    const ls = new THREE.LineSegments(geo, mAresta); ls.userData = { el, tag: el.tag, linha: true };
+    mundo.add(ls); el.objs.push(ls);
+  }
+  if (el.arco) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(el.arco), 3));
+    const l = new THREE.Line(geo, mArco); l.userData = { el, tag: el.tag, linha: true };
+    mundo.add(l); el.objs.push(l);
+  }
+  caixaEl.set(el, bb);
+  porId[el.id] = el;
+});
+
+// nomes dos ambientes (piso: nome + m²)
+const nomes = [];
+function rotulo(txt1, txt2) {
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = 512; c.height = 128;
+  x.font = '600 44px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif'; x.textAlign = 'center';
+  x.lineWidth = 10; x.strokeStyle = 'rgba(255,255,255,.92)'; x.fillStyle = '#7a3d00';
+  x.strokeText(txt1, 256, 56); x.fillText(txt1, 256, 56);
+  x.font = '500 34px "IBM Plex Mono", monospace';
+  x.strokeText(txt2, 256, 104); x.fillText(txt2, 256, 104);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  sp.renderOrder = 10;
+  return sp;
+}
+S.els.filter((e) => e.cat === 'pisos' && !String(e.id).startsWith('SOL')).forEach((e) => {
+  const bb = caixaEl.get(e); if (bb.isEmpty()) return;
+  const c = bb.getCenter(new THREE.Vector3());
+  const sp = rotulo(e.amb.length > 22 ? e.amb.slice(0, 21) + '…' : e.amb, String(e.info.area_m2 ?? '').replace('.', ',') + ' m²');
+  sp.position.set(c.x, c.y, bb.max.z + 4);
+  const larg = Math.min(Math.max(bb.max.x - bb.min.x, 160), 340) * 0.9;
+  sp.scale.set(larg, larg / 4, 1);
+  sp.userData = { el: e, nome: true };
+  mundo.add(sp); nomes.push(sp);
+});
+
+// ---------------------------------------------------------------- estado e filtros
+const estado = { pavs: {}, tags: {}, amb: '', xray: false, est: false, nomes: true, medir: false, sel: null, vista: '3d' };
+S.pavs.forEach((p) => { estado.pavs[p.id] = true; });
+Object.keys(tagsN).forEach((t) => { estado.tags[t] = true; });
+try { const g = JSON.parse(localStorage.getItem('maquete-tags-' + S.projeto) || 'null'); if (g) Object.keys(g).forEach((k) => { if (k in estado.tags) estado.tags[k] = g[k]; }); } catch (e) { /* sem armazenamento */ }
+
+let caixaAmb = null;
+const contexto = new Set(['paredes', 'pilares', 'janelas', 'portas']);
+function elVisivel(el) {
+  if (!estado.pavs[el.pav]) return false;
+  if (!estado.amb) return true;
+  if (el.amb.includes(estado.amb)) return true;
+  if (contexto.has(el.cat) && caixaAmb) return caixaEl.get(el).intersectsBox(caixaAmb);
+  return false;
+}
+function aplicar() {
+  S.els.forEach((el) => {
+    const v = elVisivel(el);
+    el.objs.forEach((o) => {
+      o.visible = v && estado.tags[o.userData.tag] !== false;
+      if (o.isMesh) {
+        let m = o.userData.mat0;
+        if (estado.xray && (el.cat === 'paredes' || el.cat === 'pilares')) m = mXray;
+        if (estado.est && el.est) m = mEst;
+        if (estado.est && el.alerta) m = mAlerta;
+        if (estado.sel === el) m = mSel;
+        o.material = m;
+      }
+    });
+  });
+  nomes.forEach((s) => { s.visible = estado.vista === 'planta' && estado.nomes && elVisivel(s.userData.el) && estado.tags[s.userData.el.tag] !== false; });
+  desenhar();
+}
+
+// pavimentos
+S.pavs.forEach((p) => {
+  const b = document.createElement('button');
+  b.id = 'pav-' + p.id; b.textContent = p.nome; b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => { estado.pavs[p.id] = !estado.pavs[p.id]; b.setAttribute('aria-pressed', String(estado.pavs[p.id])); aplicar(); };
+  b.ondblclick = () => { S.pavs.forEach((q) => { estado.pavs[q.id] = q.id === p.id; $('pav-' + q.id).setAttribute('aria-pressed', String(q.id === p.id)); }); aplicar(); };
+  b.title = 'Clique liga/desliga · duplo clique mostra só este';
+  $('g-pavs').appendChild(b);
+});
+// ambientes
+const ambs = new Set();
+S.els.forEach((e) => { if (e.cat === 'pisos' && !String(e.id).startsWith('SOL')) e.amb.split('/').map((s) => s.trim()).filter(Boolean).forEach((s) => ambs.add(s)); });
+[...ambs].sort((a, b) => a.localeCompare(b, 'pt')).forEach((a) => { const o = document.createElement('option'); o.value = a; o.textContent = a; $('f-amb').appendChild(o); });
+$('f-amb').onchange = (ev) => {
+  estado.amb = ev.target.value; caixaAmb = null;
+  if (estado.amb) {
+    caixaAmb = new THREE.Box3();
+    S.els.filter((e) => e.cat === 'pisos' && e.amb.includes(estado.amb)).forEach((e) => caixaAmb.union(caixaEl.get(e)));
+    caixaAmb.min.z = -1e5; caixaAmb.max.z = 1e5; caixaAmb.expandByScalar(1);
+  }
+  aplicar(); enquadrar();
+};
+// camadas
+function montarCamadas() {
+  const box = $('camadas'); box.innerHTML = '';
+  Object.keys(tagsN).sort((a, b) => a.localeCompare(b, 'pt')).forEach((t, i) => {
+    const l = document.createElement('label');
+    const c = document.createElement('input'); c.type = 'checkbox'; c.id = 'tag-' + i; c.checked = estado.tags[t] !== false;
+    c.onchange = () => { estado.tags[t] = c.checked; salvarTags(); aplicar(); };
+    const s = document.createElement('span'); s.textContent = t;
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = tagsN[t];
+    l.append(c, s, n); box.appendChild(l);
+  });
+}
+function salvarTags() { try { localStorage.setItem('maquete-tags-' + S.projeto, JSON.stringify(estado.tags)); } catch (e) { /* sem armazenamento */ } }
+$('cam-todas').onclick = () => { Object.keys(estado.tags).forEach((t) => { estado.tags[t] = true; }); salvarTags(); montarCamadas(); aplicar(); };
+$('cam-nenhuma').onclick = () => { Object.keys(estado.tags).forEach((t) => { estado.tags[t] = false; }); salvarTags(); montarCamadas(); aplicar(); };
+$('cam-sem-teto').onclick = () => {
+  const tetos = new Set(S.els.filter((e) => e.cat === 'forros' || e.cat === 'lajes').map((e) => e.tag));
+  tetos.forEach((t) => { estado.tags[t] = false; }); salvarTags(); montarCamadas(); aplicar();
+};
+montarCamadas();
+
+// ferramentas
+function alternar(id, chave) { const b = $(id); b.onclick = () => { estado[chave] = !estado[chave]; b.setAttribute('aria-pressed', String(estado[chave])); if (chave === 'medir') iniciarMedida(); aplicar(); }; }
+alternar('b-xray', 'xray'); alternar('b-est', 'est'); alternar('b-nomes', 'nomes'); alternar('b-medir', 'medir');
+
+// ---------------------------------------------------------------- resumo, avisos, legenda
+(function () {
+  const r = S.resumo, c = r.contagem;
+  const num = [
+    [c.paredes || 0, 'paredes'], [(c.janelas || 0) + (c.portas || 0), 'janelas e portas'], [String(r.area_pisos_m2).replace('.', ','), 'm² de piso'],
+    [c.mobiliario || S.els.filter((e) => e.cat === 'mobiliario').length, 'móveis'], [(c.pontos_eletricos || 0) + (c.pontos_hidraulicos || 0) + (c.loucas || 0), 'pontos'], [r.estimados, 'estimados'],
+  ];
+  $('numeros').innerHTML = num.map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('');
+  const ul = $('avisos');
+  const ordem = { erro: 0, aviso: 1, info: 2 };
+  const lista = S.avisos.slice().sort((a, b) => ordem[a[0]] - ordem[b[0]]);
+  if (!lista.some((a) => a[0] === 'erro')) { const p = document.createElement('li'); p.className = 'zero'; p.textContent = 'Nenhum erro de dados encontrado na montagem.'; ul.appendChild(p); }
+  lista.forEach(([n, t]) => {
+    const li = document.createElement('li'); li.className = n; li.textContent = t;
+    const id = (t.match(/^([^:]+):/) || [])[1];
+    if (id && porId[id]) { li.dataset.id = id; li.title = 'Mostrar na maquete'; li.onclick = () => selecionar(porId[id], null, true); }
+    ul.appendChild(li);
+  });
+  const usados = new Set(S.els.filter((e) => e.info && (e.cat.startsWith('pontos') || e.cat === 'loucas')).map((e) => e.info.tipo));
+  const nomesTipo = { int: 'interruptor', tom: 'tomada', qdc: 'QDC', cx: 'caixa', ar: 'ar-cond.', chuv: 'chuveiro', lum: 'iluminação', agua: 'água', esg: 'esgoto', dreno: 'dreno', reg: 'registro', ralo: 'ralo', bacia: 'bacia' };
+  const leg = $('legenda');
+  [...usados].forEach((t) => {
+    const m = S.mats['__PT_' + t]; if (!m) return;
+    const s = document.createElement('span'); s.innerHTML = `<i style="background:rgb(${m.c.join(',')})"></i>${nomesTipo[t] || t}`; leg.appendChild(s);
+  });
+  if (!usados.size) leg.textContent = 'Nenhum ponto no pontos.json.';
+})();
+
+// ---------------------------------------------------------------- ficha do elemento
+const rotulos = { espessura_cm: 'espessura', comprimento_cm: 'comprimento', base_cm: 'base (Z)', topo_cm: 'topo (Z)', largura_cm: 'largura', altura_cm: 'altura',
+  peitoril_cm: 'peitoril', area_m2: 'área (m²)', h_cm: 'altura (h)', x_cm: 'x', y_cm: 'y', caixa_cm: 'caixa (cm)', tampa_cm: 'tampa (cm)', espelho_cm: 'espelho', folha_cm: 'folha', modelo_3d: 'modelo 3D', dobradica: 'dobradiça', uniao: 'união', vaos: 'vãos', paineis: 'painéis' };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function selecionar(el, mesh, focar) {
+  estado.sel = el;
+  const f = $('ficha');
+  if (!el) { f.innerHTML = '<h2>Elemento</h2><p class="vazio">Clique em qualquer peça da maquete para ver o código, as medidas e a foto de onde saiu.</p>'; aplicar(); return; }
+  const pav = (S.pavs.find((p) => p.id === el.pav) || {}).nome || el.pav;
+  const linhas = Object.entries(el.info).map(([k, v]) => `<dt>${esc(rotulos[k] || k.replace(/_/g, ' '))}</dt><dd>${esc(v)}</dd>`);
+  if (mesh && mesh.userData.peca) linhas.unshift(`<dt>peça</dt><dd>${esc(mesh.userData.peca)}</dd>`);
+  if (mesh && mesh.userData.mnome) linhas.push(`<dt>material</dt><dd>${esc(String(mesh.userData.mnome).replace(/__\w+/g, (m) => ({ __PADRAO: 'sem material', __FALTA: 'FALTA NO acabamentos.json', __VIDRO: 'vidro', __VAZIO: 'vazio' }[m] || 'cor do ponto')))}</dd>`);
+  f.innerHTML = `<h2>Elemento</h2><h3>${esc(el.id)}</h3><div>${esc(el.nome)}</div>
+    <div class="chips"><span class="chip">${esc(el.cat)}</span><span class="chip">${esc(el.tag)}</span><span class="chip">${esc(pav)}</span>
+    ${el.est ? '<span class="chip est">ESTIMADO</span>' : ''}${el.alerta ? '<span class="chip err">? SENTIDO</span>' : ''}</div>
+    <dl>${el.amb ? `<dt>ambiente</dt><dd>${esc(el.amb)}</dd>` : ''}${linhas.join('')}</dl>
+    <div class="fonte ${el.est ? 'est' : ''}"><b>Fonte:</b> ${el.fonte ? esc(el.fonte) : '<i>sem fonte nos dados</i>'}</div>`;
+  if (focar) { const pv = S.pavs.find((p) => p.id === el.pav); if (pv && !estado.pavs[el.pav]) $('pav-' + el.pav).click(); enquadrar(caixaEl.get(el)); }
+  aplicar();
+}
+
+// ---------------------------------------------------------------- câmeras
+let W = 1, H = 1;
+const persp = new THREE.PerspectiveCamera(40, 1, 5, 80000);
+const orto = new THREE.OrthographicCamera(-1, 1, 1, -1, -80000, 80000);
+camera = persp;
+let controles = null;
+function novosControles() {
+  if (controles) controles.dispose();
+  controles = new THREE.OrbitControls(camera, renderer.domElement);
+  controles.enableDamping = false; controles.screenSpacePanning = true;
+  controles.enableRotate = estado.vista === '3d';
+  controles.addEventListener('change', desenhar);
+}
+function caixaVisivel() {
+  const b = new THREE.Box3();
+  S.els.forEach((el) => { if (el.objs.some((o) => o.visible)) b.union(caixaEl.get(el)); });
+  return b.isEmpty() ? new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(500, 500, 300)) : b;
+}
+function paraMundo(b) { const c = b.clone(); c.applyMatrix4(mundo.matrixWorld); return c; }
+function enquadrar(bdados) {
+  mundo.updateMatrixWorld();
+  const b = paraMundo(bdados || caixaVisivel());
+  const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  const R = Math.max(s.length() / 2, 60);
+  const dir = { '3d': [-0.55, 0.62, 1], planta: [0, 1, 0], frente: [0, 0, 1], fundos: [0, 0, -1], esquerda: [-1, 0, 0], direita: [1, 0, 0] }[estado.vista];
+  const d = new THREE.Vector3(...dir).normalize();
+  if (estado.vista === '3d') {
+    camera = persp; persp.aspect = W / H; persp.updateProjectionMatrix();
+    persp.up.set(0, 1, 0);
+    persp.position.copy(c).addScaledVector(d, R / Math.sin(THREE.MathUtils.degToRad(20)) * 0.95);
+  } else {
+    camera = orto;
+    let lw, lh;
+    if (estado.vista === 'planta') { lw = s.x; lh = s.z; orto.up.set(0, 0, -1); }
+    else if (estado.vista === 'frente' || estado.vista === 'fundos') { lw = s.x; lh = s.y; orto.up.set(0, 1, 0); }
+    else { lw = s.z; lh = s.y; orto.up.set(0, 1, 0); }
+    const meia = Math.max(lh, lw * H / W) / 2 * 1.12 + 20;
+    orto.left = -meia * W / H; orto.right = meia * W / H; orto.top = meia; orto.bottom = -meia; orto.zoom = 1;
+    orto.position.copy(c).addScaledVector(d, R * 3 + 1000);
+    orto.updateProjectionMatrix();
+  }
+  novosControles();
+  controles.target.copy(c); camera.lookAt(c); controles.update();
+  desenhar();
+}
+// API para comparar com fotos/vídeo (arq-comparacao-video-levantamento): coordenadas dos DADOS em cm [x, y, z]
+window.maquete = {
+  olhar(pos, alvo, fov = 70, alturaOlho = true) {
+    const m = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
+    estado.vista = '3d'; camera = persp; persp.fov = fov; persp.aspect = W / H; persp.up.set(0, 1, 0);
+    persp.position.copy(m(pos)); persp.updateProjectionMatrix();
+    novosControles(); controles.target.copy(m(alvo)); camera.lookAt(m(alvo)); controles.update();
+    renderer.render(cena, camera); return true;
+  },
+  foto(larg = 540, alt = 960) {
+    const c = renderer.domElement; const W0 = c.clientWidth, H0 = c.clientHeight;
+    renderer.setSize(larg, alt, false); persp.aspect = larg / alt; persp.updateProjectionMatrix();
+    renderer.render(cena, camera); const url = c.toDataURL('image/jpeg', 0.85);
+    renderer.setSize(W0, H0, false); persp.aspect = W0 / H0; persp.updateProjectionMatrix(); desenhar();
+    return url;
+  },
+};
+document.querySelectorAll('[data-vista]').forEach((b) => {
+  b.onclick = () => {
+    estado.vista = b.dataset.vista;
+    document.querySelectorAll('[data-vista]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    if (estado.vista === 'planta') {           // planta = corte a 150 cm do piso do pavimento mais baixo ligado
+      const pv = S.pavs.find((p) => estado.pavs[p.id]);
+      if (pv) { $('c-on').checked = true; $('c-z').value = Math.round(pv.piso + 150); atualizarCorte(); }
+    }
+    aplicar(); enquadrar();
+  };
+});
+
+// ---------------------------------------------------------------- corte horizontal
+const plano = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+(function () {
+  const b = caixaVisivel();
+  $('c-z').min = Math.floor(b.min.z); $('c-z').max = Math.ceil(b.max.z);
+  $('c-z').value = Math.round((S.pavs[0] ? S.pavs[0].piso : 0) + 150);
+})();
+function nomeNivel(z) {
+  let melhor = null;
+  Object.entries(S.niveis).forEach(([k, v]) => { if (v <= z && (!melhor || v > melhor[1])) melhor = [k, v]; });
+  return melhor ? `${melhor[0]}+${Math.round(z - melhor[1])}` : '';
+}
+function atualizarCorte() {
+  const z = Number($('c-z').value);
+  plano.constant = z;
+  renderer.clippingPlanes = $('c-on').checked ? [plano] : [];
+  $('c-val').textContent = $('c-on').checked ? `Z ${z} (${nomeNivel(z)})` : 'desligado';
+  desenhar();
+}
+$('c-z').oninput = () => { $('c-on').checked = true; atualizarCorte(); };
+$('c-on').onchange = atualizarCorte;
+
+// ---------------------------------------------------------------- clique: ficha / medida
+const ray = new THREE.Raycaster();
+let medida = [], marcaMedida = null;
+function iniciarMedida() {
+  medida = []; if (marcaMedida) { mundo.remove(marcaMedida); marcaMedida = null; }
+  $('medida').hidden = !estado.medir;
+  $('medida').textContent = 'Medir: clique no 1º ponto';
+}
+function pegar(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const p = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(p, camera);
+  const hits = ray.intersectObjects(objetos.filter((o) => o.visible), false);
+  const z = $('c-on').checked ? plano.constant : Infinity;
+  return hits.find((h) => h.point.y <= z + 0.01);
+}
+let baixo = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { baixo = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!baixo || Math.hypot(e.clientX - baixo[0], e.clientY - baixo[1]) > 5) return;
+  const h = pegar(e);
+  if (estado.medir) {
+    if (!h) return;
+    const q = mundo.worldToLocal(h.point.clone());
+    medida.push(q);
+    if (medida.length === 2) {
+      const [a, b] = medida, d = a.distanceTo(b);
+      if (marcaMedida) mundo.remove(marcaMedida);
+      const g = new THREE.BufferGeometry().setFromPoints([a, b]);
+      marcaMedida = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xc77800, depthTest: false })); marcaMedida.renderOrder = 20;
+      mundo.add(marcaMedida);
+      const f = (v) => v.toFixed(1).replace('.', ',');
+      $('medida').textContent = `${f(d)} cm  (ΔX ${f(Math.abs(b.x - a.x))} · ΔY ${f(Math.abs(b.y - a.y))} · ΔZ ${f(Math.abs(b.z - a.z))})`;
+      medida = []; desenhar();
+    } else $('medida').textContent = 'Medir: clique no 2º ponto';
+    return;
+  }
+  selecionar(h ? h.object.userData.el : null, h ? h.object : null, false);
+});
+
+// ---------------------------------------------------------------- tema e laço
+function tema() {
+  renderer.setClearColor(new THREE.Color(css('--vista') || '#dde3e8'));
+  mAresta.color.set(css('--aresta') || '#2a3239');
+  desenhar();
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tema);
+new MutationObserver(tema).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+function medir() {
+  W = Math.max(vista.clientWidth, 10); H = Math.max(vista.clientHeight, 10);
+  renderer.setSize(W, H, false);
+  persp.aspect = W / H; persp.updateProjectionMatrix();
+  const meia = (orto.top - orto.bottom) / 2; orto.left = -meia * W / H; orto.right = meia * W / H; orto.updateProjectionMatrix();
+  desenhar();
+}
+new ResizeObserver(medir).observe(vista);
+medir(); tema(); aplicar(); atualizarCorte(); enquadrar();
+})();
+</script>
